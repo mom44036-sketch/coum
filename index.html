@@ -1,0 +1,463 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>شريط العد التنازلي</title>
+
+  <!-- Bootstrap 5 (نسخة RTL) + خط Cairo -->
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.rtl.min.css">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource-variable/cairo@5/index.css">
+
+  <style>
+    /* ===== ألوان الهوية (تتغير من BAR_CONFIG.colors) ===== */
+    :root {
+      --cb-navy: #04213f;
+      --cb-blue: #003a6b;
+      --cb-white: #ffffff;
+      --cb-orange: #ffa41b;
+    }
+
+    body {
+      font-family: "Cairo Variable", "Cairo", Tahoma, sans-serif;
+      background: #ffffff;
+    }
+
+    .cb-bar:not(.sticky-top) { position: relative; }
+    .cb-bar {
+      isolation: isolate;
+      overflow: hidden;
+      color: var(--cb-white);
+      --cb-edge: color-mix(in srgb, var(--cb-blue) 45%, var(--cb-navy));
+      background: var(--cb-navy) linear-gradient(to left, var(--cb-edge), var(--cb-navy) 50%, var(--cb-edge));
+      box-shadow: 0 10px 30px rgba(4, 33, 63, .22);
+      z-index: 1030;
+    }
+
+    /* ---------- الـ texture: نقشة النجمة الثمانية ---------- */
+    .cb-bar::before {
+      content: "";
+      position: absolute;
+      inset: 0;
+      z-index: -1;
+      pointer-events: none;
+      background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='56' height='56' fill='none' stroke='%23fff'%3E%3Cpath stroke-opacity='.2' d='M28 0l8.2 8.2h11.6v11.6L56 28l-8.2 8.2v11.6H36.2L28 56l-8.2-8.2H8.2V36.2L0 28l8.2-8.2V8.2h11.6z'/%3E%3Cpath stroke-opacity='.11' d='M28 14l4.1 4.1h5.8v5.8L42 28l-4.1 4.1v5.8h-5.8L28 42l-4.1-4.1h-5.8v-5.8L14 28l4.1-4.1v-5.8h5.8z'/%3E%3C/svg%3E") center / 56px 56px;
+      -webkit-mask-image: linear-gradient(to left, #000, rgba(0, 0, 0, .4) 50%, #000);
+      mask-image: linear-gradient(to left, #000, rgba(0, 0, 0, .4) 50%, #000);
+    }
+
+    /* ---------- التايمر (يمين) ---------- */
+    .cb-timer { gap: 1.25rem; padding: .875rem 1.75rem; }
+    .cb-timer-title {
+      font-size: 1rem;
+      font-weight: 700;
+      line-height: 1.5;
+      max-width: 7.5em;
+      text-wrap: balance;
+    }
+    .cb-units { gap: .5rem; }
+    .cb-unit { min-width: 3.375rem; text-align: center; }
+    .cb-num {
+      position: relative;
+      display: block;
+      overflow: hidden;
+      padding: 0 .375rem;
+      border-radius: .5rem;
+      background: var(--cb-white);
+      color: var(--cb-navy);
+      box-shadow: 0 4px 10px rgba(0, 0, 0, .28);
+      font-size: 1.75rem;
+      font-weight: 800;
+      line-height: 1.6;
+      font-variant-numeric: tabular-nums;
+    }
+    /* خط النص زي ساعات القلّاب */
+    .cb-num::after {
+      content: "";
+      position: absolute;
+      inset: 50% 0 auto;
+      height: 1px;
+      background: rgba(4, 33, 63, .2);
+    }
+    .cb-num > span { display: inline-block; }
+    .cb-label {
+      display: block;
+      margin-top: .25rem;
+      font-size: .8125rem;
+      font-weight: 600;
+      line-height: 1.4;
+    }
+    .cb-sep {
+      color: var(--cb-orange);
+      font-size: 1.5rem;
+      font-weight: 800;
+      line-height: 1.75;
+    }
+
+    /* ---------- الشريط الإخباري (وسط) ---------- */
+    .cb-news { min-width: 0; padding: .875rem 0; }
+    .cb-view {
+      overflow: hidden;
+      padding: .5rem 1.5rem;
+      border-radius: .625rem;
+      background: rgba(2, 18, 36, .82);
+      box-shadow: inset 0 2px 6px rgba(0, 0, 0, .35), inset 0 0 0 1px rgba(255, 255, 255, .12);
+    }
+    .cb-item {
+      display: flex;
+      align-items: center;
+      gap: .75rem;
+      width: max-content;
+      margin-inline: auto;
+      white-space: nowrap;
+      font-size: 1.125rem;
+      font-weight: 600;
+      line-height: 1.8;
+      color: var(--cb-white);
+      text-decoration: none;
+    }
+    a.cb-item:hover .cb-text { text-decoration: underline; text-underline-offset: .35em; }
+    .cb-tag { flex: none; color: var(--cb-orange); font-weight: 800; }
+    .cb-tag::after {
+      content: "";
+      display: inline-block;
+      width: 2px;
+      height: 1em;
+      margin-inline-start: .75rem;
+      vertical-align: -.15em;
+      background: rgba(255, 255, 255, .3);
+    }
+
+    /* ---------- زرار CTA (يسار) ---------- */
+    .cb-action { padding: .875rem 1.75rem; }
+    .cb-cta {
+      --bs-btn-color: var(--cb-navy);
+      --bs-btn-bg: var(--cb-orange);
+      --bs-btn-border-color: var(--cb-orange);
+      --bs-btn-hover-color: var(--cb-navy);
+      --bs-btn-hover-bg: var(--cb-white);
+      --bs-btn-hover-border-color: var(--cb-white);
+      --bs-btn-active-color: var(--cb-navy);
+      --bs-btn-active-bg: var(--cb-white);
+      --bs-btn-active-border-color: var(--cb-white);
+      --bs-btn-padding-x: 1.625rem;
+      --bs-btn-padding-y: .6875rem;
+      --bs-btn-font-size: 1.125rem;
+      --bs-btn-font-weight: 800;
+      --bs-btn-border-radius: .625rem;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: .625rem;
+      box-shadow: 0 6px 16px rgba(0, 0, 0, .28);
+    }
+    .cb-cta svg { flex: none; width: 1.125em; height: 1.125em; transition: transform .2s ease-out; }
+    .cb-cta:hover svg { transform: translateX(-4px); }
+    .cb-bar .cb-cta:focus-visible { outline: 3px solid var(--cb-white); outline-offset: 3px; }
+    a.cb-item:focus-visible { outline: 2px solid var(--cb-orange); outline-offset: 2px; border-radius: .25rem; }
+
+    /* ---------- تابلت وموبايل: التايمر والزرار فوق، والأخبار تحت ---------- */
+    @media (max-width: 991.98px) {
+      .cb-timer { padding: .875rem 1.25rem .75rem; }
+      .cb-action { padding: .875rem 1.25rem .75rem; }
+      .cb-news { padding: 0 1.25rem .875rem; }
+    }
+    @media (max-width: 575.98px) {
+      .cb-timer { padding: .75rem .75rem .625rem; padding-inline-end: 0; }
+      .cb-units { gap: .1875rem; }
+      .cb-unit { min-width: 2.25rem; }
+      .cb-num { padding: 0 .125rem; font-size: 1.25rem; border-radius: .375rem; }
+      .cb-label { font-size: .75rem; margin-top: .125rem; }
+      .cb-sep { font-size: 1rem; line-height: 2; }
+      .cb-action { padding: .75rem .75rem .625rem; min-width: 0; }
+      .cb-news { padding: 0 .75rem .75rem; }
+      .cb-view { padding: .375rem 1rem; }
+      .cb-item { font-size: 1rem; }
+      .cb-cta {
+        --bs-btn-padding-x: .625rem;
+        --bs-btn-padding-y: .5625rem;
+        --bs-btn-font-size: 1rem;
+        gap: .375rem;
+        width: 100%;
+      }
+    }
+
+    @media (max-width: 359.98px) {
+      .cb-cta svg { display: none; }
+    }
+
+    /* لمن يفضّل تقليل الحركة: النص يلف على أكثر من سطر بدل ما يتحرك */
+    @media (prefers-reduced-motion: reduce) {
+      .cb-item { width: auto; justify-content: center; white-space: normal; }
+      .cb-cta svg { transition: none; }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- ================= بداية الشريط ================= -->
+  <section class="cb-bar" id="countdownBar" aria-label="شريط العرض" hidden>
+    <div class="container-fluid p-0">
+      <div class="row g-0 align-items-stretch">
+
+        <!-- يمين: التايمر -->
+        <div class="col-auto order-1 cb-timer d-flex align-items-center" id="cbTimer" role="timer">
+          <div class="cb-timer-title d-none d-md-block d-lg-none d-xl-block" id="cbTitle"></div>
+          <div class="cb-units d-flex align-items-start" id="cbUnits" aria-hidden="true"></div>
+        </div>
+
+        <!-- وسط: الشريط الإخباري -->
+        <div class="col-12 col-lg order-3 order-lg-2 cb-news d-flex align-items-center">
+          <div class="cb-view w-100" id="cbView"></div>
+        </div>
+
+        <!-- يسار: زرار CTA -->
+        <div class="col col-lg-auto order-2 order-lg-3 cb-action d-flex align-items-center justify-content-end" id="cbAction">
+          <a class="btn cb-cta" id="cbCta">
+            <span id="cbCtaText"></span>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 12H4M11 5l-7 7 7 7"/></svg>
+          </a>
+        </div>
+
+      </div>
+    </div>
+  </section>
+  <!-- ================= نهاية الشريط ================= -->
+
+
+  <script>
+    /* ==========================================================
+       الإعدادات: عدّل من هنا فقط
+       ========================================================== */
+    const BAR_CONFIG = {
+
+      // تاريخ ووقت الانتهاء: سنة-شهر-يومTساعة:دقيقة:ثانية ثم فرق التوقيت (+02:00 القاهرة شتاءً، +03:00 صيفًا)
+      endDate: "2027-01-31T23:59:59+02:00",
+
+      timerTitle: "متبقي على انتهاء العرض",
+      labels: { days: "يوم", hours: "ساعة", minutes: "دقيقة", seconds: "ثانية" },
+      arabicDigits: false,          // true = ١٢٣  |  false = 123
+
+      // الأخبار: ضيف أو احذف أي سطر. tag و url اختياريين
+      messages: [
+        { tag: "عرض",   text: "اكتب هنا تفاصيل العرض الأساسي" },
+        { tag: "جديد",  text: "اكتب هنا خبرًا أو إعلانًا جديدًا", url: "#" },
+        { tag: "تنبيه", text: "النص الطويل يتحرك تلقائيًا حتى يظهر كاملًا للزائر، ثم ينتقل الشريط إلى الخبر التالي" }
+      ],
+      messageSeconds: 4,            // مدة ظهور كل خبر بالثواني
+
+      // زرار CTA
+      cta: { text: "اطلب الآن", url: "#", newTab: false },
+
+      sticky: true,                 // يفضل ثابت أعلى الصفحة مع السكرول
+
+      // بعد انتهاء الوقت: "message" يعرض الرسالة بدون تايمر  |  "hide" يخفي الشريط كله
+      whenEnded: {
+        action: "message",
+        messages: [{ text: "انتهى العرض، تابعنا لمعرفة العروض القادمة" }],
+        cta: { text: "تواصل معنا", url: "#", newTab: false }
+      },
+
+      // ألوان الهوية
+      colors: { navy: "#04213f", blue: "#003a6b", white: "#ffffff", orange: "#ffa41b" }
+    };
+
+
+    /* ==========================================================
+       الكود: لا يحتاج تعديل
+       ========================================================== */
+    (() => {
+      const C = BAR_CONFIG;
+      const $ = id => document.getElementById(id);
+      const bar = $("countdownBar"), view = $("cbView");
+      const reduceMotion = matchMedia("(prefers-reduced-motion: reduce)");
+      const UNITS = ["days", "hours", "minutes", "seconds"];
+
+      for (const [name, value] of Object.entries(C.colors)) {
+        document.documentElement.style.setProperty(`--cb-${name}`, value);
+      }
+      bar.classList.toggle("sticky-top", C.sticky);
+      $("cbTitle").textContent = C.timerTitle;
+
+      /* ---------- CTA ---------- */
+      function setLink(el, { url, newTab }) {
+        el.href = url;
+        if (newTab) { el.target = "_blank"; el.rel = "noopener"; }
+        else { el.removeAttribute("target"); el.removeAttribute("rel"); }
+      }
+      function setCta(cta) {
+        $("cbAction").classList.toggle("d-none", !cta);
+        $("cbAction").classList.toggle("d-flex", !!cta);
+        if (!cta) return;
+        $("cbCtaText").textContent = cta.text;
+        setLink($("cbCta"), cta);
+      }
+
+      /* ---------- الشريط الإخباري ---------- */
+      let messages = [], index = 0, run = 0, current = null, paused = false;
+
+      function buildItem(msg) {
+        const el = document.createElement(msg.url ? "a" : "div");
+        el.className = "cb-item";
+        if (msg.url) setLink(el, msg);
+        if (msg.tag) {
+          const tag = document.createElement("span");
+          tag.className = "cb-tag";
+          tag.textContent = msg.tag;
+          el.append(tag);
+        }
+        const text = document.createElement("span");
+        text.className = "cb-text";
+        text.textContent = msg.text;
+        el.append(text);
+        return el;
+      }
+
+      function innerWidthOf(box) {
+        const s = getComputedStyle(box);
+        return box.clientWidth - parseFloat(s.paddingLeft) - parseFloat(s.paddingRight);
+      }
+
+      function play(el, frames, options) {
+        current = el.animate(frames, { fill: "forwards", ...options });
+        if (paused) current.pause();
+        return current.finished;
+      }
+
+      async function startNews(list) {
+        const id = ++run;
+        messages = list;
+        index = 0;
+        view.replaceChildren();
+        if (!messages.length) return;
+
+        while (id === run) {
+          const el = buildItem(messages[index]);
+          view.replaceChildren(el);
+          const still = reduceMotion.matches;
+          const hold = Math.max(1, C.messageSeconds) * 1000;
+          const single = messages.length === 1;
+
+          if (!still) {
+            await play(el, [
+              { transform: "translateY(100%)", opacity: 0 },
+              { transform: "translateY(0)", opacity: 1 }
+            ], { duration: 450, easing: "cubic-bezier(.2,.8,.2,1)" });
+            if (id !== run) return;
+          }
+
+          // لو النص أطول من المساحة يتحرك لحد ما يظهر كله
+          const extra = still ? 0 : Math.max(0, el.offsetWidth - innerWidthOf(view));
+          if (single && !extra) return;
+          if (extra) {
+            const pan = extra / 55 * 1000, wait = 1400, total = pan + wait * 2;
+            await play(el, [
+              { transform: "translateX(0)", offset: 0 },
+              { transform: "translateX(0)", offset: wait / total },
+              { transform: `translateX(${extra}px)`, offset: (wait + pan) / total },
+              { transform: `translateX(${extra}px)`, offset: 1 }
+            ], { duration: Math.max(total, hold) });
+          } else {
+            await play(el, [{ opacity: 1 }, { opacity: 1 }], { duration: hold });
+          }
+          if (id !== run) return;
+
+          if (!still) {
+            const x = `translateX(${extra}px)`;
+            await play(el, [
+              { transform: `${x} translateY(0)`, opacity: 1 },
+              { transform: `${x} translateY(-100%)`, opacity: 0 }
+            ], { duration: 300, easing: "ease-in" });
+          }
+          index = (index + 1) % messages.length;
+        }
+      }
+
+      // يقف عند مرور الماوس أو التركيز بالكيبورد
+      function setPaused(value) {
+        paused = value;
+        if (!current || current.playState === "finished") return;
+        value ? current.pause() : current.play();
+      }
+      view.addEventListener("mouseenter", () => setPaused(true));
+      view.addEventListener("mouseleave", () => setPaused(false));
+      view.addEventListener("focusin", e => e.target.matches(":focus-visible") && setPaused(true));
+      view.addEventListener("focusout", () => setPaused(false));
+
+      /* ---------- التايمر ---------- */
+      const format = new Intl.NumberFormat(C.arabicDigits ? "ar-EG-u-nu-arab" : "en", {
+        minimumIntegerDigits: 2, useGrouping: false
+      });
+      const cells = {};
+      UNITS.forEach((unit, i) => {
+        if (i) {
+          const sep = document.createElement("span");
+          sep.className = "cb-sep";
+          sep.textContent = ":";
+          $("cbUnits").append(sep);
+        }
+        const cell = document.createElement("div");
+        cell.className = "cb-unit";
+        cell.innerHTML = '<span class="cb-num"><span></span></span><span class="cb-label"></span>';
+        cell.querySelector(".cb-label").textContent = C.labels[unit];
+        cells[unit] = cell.querySelector(".cb-num > span");
+        $("cbUnits").append(cell);
+      });
+
+      function setNumber(el, text) {
+        if (el.textContent === text) return;
+        const first = !el.textContent;
+        el.textContent = text;
+        if (!first && !reduceMotion.matches) {
+          el.animate(
+            [{ transform: "translateY(-45%)", opacity: 0 }, { transform: "none", opacity: 1 }],
+            { duration: 260, easing: "ease-out" }
+          );
+        }
+      }
+
+      function hideTimer() {
+        $("cbTimer").classList.replace("d-flex", "d-none");
+      }
+
+      function finish() {
+        const end = C.whenEnded;
+        if (end.action === "hide") { run++; bar.hidden = true; return; }
+        hideTimer();
+        setCta(end.cta);
+        startNews(end.messages);
+      }
+
+      const endTime = new Date(C.endDate).getTime();
+
+      function tick() {
+        const left = endTime - Date.now();
+        if (left <= 0) return finish();
+        const s = Math.ceil(left / 1000);
+        const values = {
+          days: Math.floor(s / 86400),
+          hours: Math.floor(s / 3600) % 24,
+          minutes: Math.floor(s / 60) % 60,
+          seconds: s % 60
+        };
+        UNITS.forEach(u => setNumber(cells[u], format.format(values[u])));
+        $("cbTimer").setAttribute("aria-label", C.timerTitle + ": " +
+          UNITS.slice(0, 3).map(u => `${values[u]} ${C.labels[u]}`).join("، "));
+        setTimeout(tick, (left % 1000 || 1000) + 5);
+      }
+
+      /* ---------- التشغيل ---------- */
+      bar.hidden = false;
+      setCta(C.cta);
+      if (Number.isNaN(endTime)) {
+        console.error("BAR_CONFIG.endDate غير صحيح:", C.endDate);
+        hideTimer();
+        startNews(C.messages);
+      } else {
+        if (endTime > Date.now()) startNews(C.messages);
+        tick();
+      }
+    })();
+  </script>
+</body>
+</html>
